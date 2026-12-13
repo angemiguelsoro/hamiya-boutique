@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 [ -f .env ] || { echo "Créez d'abord le fichier .env : cp .env.production.example .env && nano .env"; exit 1; }
-if grep -q "change_me" .env; then
+if grep -qE "^[^#]*=.*change_me" .env; then
     echo "Le fichier .env contient encore des valeurs change_me : remplacez-les (nano .env)."; exit 1
 fi
 

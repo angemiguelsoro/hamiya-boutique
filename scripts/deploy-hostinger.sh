@@ -27,7 +27,7 @@ if [ ! -f "$COMPOSER" ]; then
 fi
 
 [ -f .env ] || { echo "Créez d'abord le fichier .env : cp .env.hostinger.example .env && nano .env"; exit 1; }
-grep -q "change_me" .env && { echo "Le fichier .env contient encore des valeurs change_me : remplacez-les."; exit 1; }
+grep -qE "^[^#]*=.*change_me" .env && { echo "Le fichier .env contient encore des valeurs change_me : remplacez-les."; exit 1; }
 
 # Avec le déploiement Git automatique de Hostinger, le code est déjà à jour
 if [ "${1:-}" != "--premiere" ] && [ -d .git ] && git remote get-url origin >/dev/null 2>&1; then
