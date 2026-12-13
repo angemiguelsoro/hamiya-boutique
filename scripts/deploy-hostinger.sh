@@ -5,15 +5,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# --- PHP 8.4 minimum (la version en ligne de commande peut différer de celle du site)
-is84() { "$1" -r 'exit(PHP_VERSION_ID >= 80400 ? 0 : 1);' 2>/dev/null; }
+# --- PHP 8.3 minimum (la version en ligne de commande peut différer de celle du site)
+is84() { "$1" -r 'exit(PHP_VERSION_ID >= 80300 ? 0 : 1);' 2>/dev/null; }
 PHP="${PHP_BIN:-php}"
 if ! is84 "$PHP"; then
-    for c in /opt/alt/php84/usr/bin/php /opt/alt/php85/usr/bin/php php8.4 php84; do
+    for c in /opt/alt/php84/usr/bin/php /opt/alt/php83/usr/bin/php /opt/alt/php85/usr/bin/php php8.4 php84 php8.3 php83; do
         if command -v "$c" >/dev/null 2>&1 && is84 "$c"; then PHP="$c"; break; fi
     done
 fi
-is84 "$PHP" || { echo "PHP 8.4 introuvable en ligne de commande. Indiquez-le : PHP_BIN=/chemin/php bash $0"; exit 1; }
+is84 "$PHP" || { echo "PHP 8.3 ou plus introuvable en ligne de commande. Indiquez-le : PHP_BIN=/chemin/php bash $0"; exit 1; }
 echo "PHP utilisé : $PHP ($("$PHP" -r 'echo PHP_VERSION;'))"
 
 # --- Composer (celui de Hostinger, sinon téléchargé dans ~/composer.phar)

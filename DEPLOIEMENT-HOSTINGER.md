@@ -16,7 +16,7 @@ Si hPanel vous propose **« Connectez-vous avec GitHub »** pour votre site :
    **hamiya-boutique** et la branche **main**. Hostinger copie le projet dans `public_html`.
    Le fichier `.htaccess` du projet fait automatiquement servir le dossier `public/`
    (le `.env`, `vendor`, `storage`… restent inaccessibles depuis Internet).
-2. Faites ensuite les étapes **2 (PHP 8.4)**, **3 (base de données)** et **4 (SSH)** ci-dessous.
+2. Faites ensuite les étapes **2 (PHP 8.4 ou 8.3)**, **3 (base de données)** et **4 (SSH)** ci-dessous.
 3. En SSH, allez dans le dossier du site puis lancez l'installation :
 
    ```bash
@@ -41,10 +41,10 @@ des tables (migrations) ou des dépendances, relancez simplement en SSH :
 hPanel → **Sites web** → votre domaine → **Domaines** → **Sous-domaines** →
 créez `gestion` (laissez le dossier proposé par défaut).
 
-## 2. Choisir PHP 8.4
+## 2. Choisir PHP 8.4 (ou 8.3 minimum)
 
-hPanel → site **gestion.votre-domaine.com** → **Avancé** → **Configuration PHP** → **PHP 8.4** → Enregistrer.
-⚠️ L'application ne fonctionne pas avec une version inférieure.
+hPanel → site **gestion.votre-domaine.com** → **Avancé** → **Configuration PHP** → **PHP 8.4** (ou 8.3) → Enregistrer. Faites-le **avant** de lancer le déploiement Git.
+⚠️ L'application ne fonctionne pas avec une version inférieure à 8.3.
 
 ## 3. Créer la base de données
 
@@ -105,7 +105,7 @@ Enregistrez : **Ctrl + O**, **Entrée**, quittez : **Ctrl + X**.
 bash scripts/deploy-hostinger.sh --premiere
 ```
 
-Le script trouve PHP 8.4, installe les dépendances, crée les tables et le compte Super Admin.
+Le script trouve PHP (8.3 minimum), installe les dépendances, crée les tables et le compte Super Admin.
 
 ## 8. Brancher le sous-domaine sur l'application
 
@@ -163,6 +163,6 @@ mysqldump -u u123456789_hamiya -p u123456789_hamiya | gzip > backups/db_$(date +
 ## En cas de problème
 
 - **Erreur 500** : consultez `~/hamiya-boutique/storage/logs/` (`tail -50 storage/logs/laravel-*.log`).
-- **« PHP 8.4 introuvable »** : vérifiez l'étape 2, puis relancez avec le chemin indiqué par Hostinger,
+- **« PHP 8.3 ou plus introuvable »** : vérifiez l'étape 2, puis relancez avec le chemin indiqué par Hostinger,
   ex. `PHP_BIN=/opt/alt/php84/usr/bin/php bash scripts/deploy-hostinger.sh --premiere`.
 - **Photos de produits non affichées** : `cd ~/hamiya-boutique && php artisan storage:link`.
