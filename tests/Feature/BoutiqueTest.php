@@ -1,0 +1,228 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Credit;
+use App\Models\Expense;
+use App\Models\FixedExpense;
+use App\Models\Product;
+use App\Models\Purchase;
+use App\Models\User;
+use Database\Seeders\DemoSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class BoutiqueTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function user(string $role): User
+    {
+        return User::factory()->create(['role' => $role, 'is_active' => true]);
+    }
+
+    public function test_guest_is_redirected_to_login(): void
+    {
+        $this->get('/')->assertRedirect('/login');
+        $this->get('/login')->assertOk()->assertSee('Connexion');
+    }
+
+    public function test_login_and_inactive_user_refused(): void
+    {
+        $u = User::factory()->create(['password' => 'secret123', 'role' => 'admin']);
+        $this->post('/login', ['email' => $u->email, 'password' => 'secret123'])->assertRedirect(route('dashboard'));
+        $this->post('/logout');
+
+        $off = User::factory()->create(['password' => 'secret123', 'is_active' => false]);
+        $this->post('/login', ['email' => $off->email, 'password' => 'secret123'])->assertSessionHasErrors('email');
+    }
+
+    public function test_every_page_renders_with_demo_data(): void
+    {
+        $this->seed(DemoSeeder::class);
+        $admin = $this->user('super_admin');
+        $p = Product::first();
+        $c = Credit::first();
+
+        $urls = ['/', '/comptabilite', '/comptabilite?mois=2026-01', '/categories', '/categories/create', '/produits', '/produits?stock=faible',
+            '/produits/create', "/produits/{$p->id}", "/produits/{$p->id}/edit", '/achats', '/achats/create', '/achats?mode=credit', '/achats?mode=mobile_money', '/achats?jour=2026-12-01',
+            '/depenses', '/depenses/create', '/depenses-fixes', '/depenses-fixes/create', '/credits', '/credits?statut=tous',
+            '/credits/create', '/epargne', '/epargne/create', "/credits/{$c->id}", "/credits/{$c->id}/edit", '/utilisateurs', '/utilisateurs/create', '/journal', '/profil',
+            '/achats/'.Purchase::first()->id.'/edit', '/depenses/'.Expense::first()->id.'/edit', '/depenses-fixes/'.FixedExpense::first()->id.'/edit'];
+
+        foreach ($urls as $url) {
+            $this->actingAs($admin)->get($url)->assertOk();
+        }
+    }
+
+    public function test_viewer_is_read_only(): void
+    {
+        $viewer = $this->user('viewer');
+        $this->actingAs($viewer)->get('/produits')->assertOk()->assertDontSee('Nouveau produit');
+        $this->actingAs($viewer)->get('/produits/create')->assertForbidden();
+        $this->actingAs($viewer)->post('/depenses', ['date' => now()->toDateString(), 'label' => 'x', 'amount' => 10])->assertForbidden();
+        $this->actingAs($viewer)->get('/utilisateurs')->assertForbidden();
+    }
+
+    public function test_admin_cannot_manage_users(): void
+    {
+        $admin = $this->user('admin');
+        $this->actingAs($admin)->get('/produits/create')->assertOk();
+        $this->actingAs($admin)->get('/utilisateurs')->assertForbidden();
+    }
+
+    public function test_purchase_updates_stock_and_credit_flow(): void
+    {
+        $admin = $this->user('admin');
+        $product = Product::create(['name' => 'Robe', 'price' => 10000, 'quantity' => 5, 'alert_quantity' => 1]);
+
+        // achat comptant
+        $this->actingAs($admin)->post('/achats', ['date' => now()->toDateString(), 'product_id' => $product->id, 'quantity' => 2, 'unit_price' => 10000, 'payment_mode' => 'especes'])
+            ->assertRedirect();
+        $this->assertSame(3, $product->fresh()->quantity);
+
+        // stock insuffisant
+        $this->actingAs($admin)->post('/achats', ['date' => now()->toDateString(), 'product_id' => $product->id, 'quantity' => 10, 'unit_price' => 10000, 'payment_mode' => 'especes'])
+            ->assertSessionHasErrors('quantity');
+
+        // achat à crédit -> crée un crédit
+        $this->actingAs($admin)->post('/achats', ['date' => now()->toDateString(), 'product_id' => $product->id, 'quantity' => 1, 'unit_price' => 10000, 'payment_mode' => 'credit', 'client_name' => 'Awa'])
+            ->assertRedirect();
+        $credit = Credit::firstOrFail();
+        $this->assertEquals(10000, $credit->amount);
+
+        // remboursement partiel
+        $this->actingAs($admin)->post("/credits/{$credit->id}/paiements", ['date' => now()->toDateString(), 'amount' => 4000, 'payment_method' => 'mobile_money'])->assertRedirect();
+        $this->assertEquals(4000, $credit->fresh()->amount_paid);
+        $this->actingAs($admin)->post("/credits/{$credit->id}/paiements", ['date' => now()->toDateString(), 'amount' => 9000, 'payment_method' => 'especes'])->assertSessionHasErrors('amount');
+
+        // dépenses + fixes
+        Expense::create(['date' => now(), 'label' => 'Transport', 'amount' => 1500]);
+        FixedExpense::create(['label' => 'Loyer', 'amount' => 50000, 'start_date' => now()->startOfMonth()]);
+
+        $totals = app(\App\Services\FinanceService::class)->monthTotals(now());
+        $this->assertEquals(20000 + 4000, $totals['in']);   // comptant + remboursement
+        $this->assertEquals(1500 + 50000, $totals['out']);  // quotidien + fixe
+        $this->assertEquals(10000, $totals['credit_sales']);
+        $this->assertEquals(20000, $totals['especes']);   // achat en espèces
+        $this->assertEquals(4000, $totals['mobile']);     // remboursement mobile money
+
+        // consultation des achats d'une date précise
+        $this->actingAs($admin)->get('/achats?jour='.now()->toDateString())->assertOk()->assertSee('Total du jour');
+        $this->actingAs($admin)->get('/achats?jour='.now()->subDay()->toDateString())->assertOk()->assertSee('Aucun achat ce jour-là');
+
+        // suppression de l'achat comptant -> stock restauré
+        $this->actingAs($admin)->delete('/achats/'.Purchase::where('payment_mode', 'especes')->first()->id);
+        $this->assertSame(4, $product->fresh()->quantity);
+    }
+
+    public function test_credit_with_product_lines(): void
+    {
+        $admin = $this->user('admin');
+        $robe = Product::create(['name' => 'Robe', 'price' => 15000, 'quantity' => 5, 'alert_quantity' => 1]);
+        $sac = Product::create(['name' => 'Sac', 'price' => 8000, 'quantity' => 3, 'alert_quantity' => 1]);
+
+        $this->actingAs($admin)->get('/credits/create')->assertOk()->assertSee('Montant total du crédit');
+
+        // 2 robes × 15 000 + 1 sac × 8 000 + 3 foulards (hors catalogue) × 2 000 = 44 000
+        $this->actingAs($admin)->post('/credits', [
+            'date' => now()->toDateString(), 'client_name' => 'Fatou',
+            'lines' => [
+                ['product_id' => $robe->id, 'quantity' => 2, 'unit_price' => 15000],
+                ['product_id' => $sac->id, 'quantity' => 1, 'unit_price' => 8000],
+                ['product_id' => '', 'label' => 'Foulard', 'quantity' => 3, 'unit_price' => 2000],
+            ],
+        ])->assertRedirect();
+
+        $credit = Credit::firstOrFail();
+        $this->assertEquals(44000, $credit->amount);
+        $this->assertSame(3, $credit->purchases()->count());
+        $this->assertSame(3, $robe->fresh()->quantity);
+        $this->assertSame(2, $sac->fresh()->quantity);
+        $this->actingAs($admin)->get("/credits/{$credit->id}")->assertOk()->assertSee('Foulard');
+        $this->actingAs($admin)->get("/credits/{$credit->id}/edit")->assertOk();
+
+        // ligne sans produit ni nom -> erreur ; stock insuffisant -> erreur
+        $this->actingAs($admin)->post('/credits', ['date' => now()->toDateString(), 'client_name' => 'X',
+            'lines' => [['product_id' => '', 'label' => '', 'quantity' => 1, 'unit_price' => 100]]])->assertSessionHasErrors('lines.0.label');
+        $this->actingAs($admin)->post('/credits', ['date' => now()->toDateString(), 'client_name' => 'X',
+            'lines' => [['product_id' => $sac->id, 'quantity' => 9, 'unit_price' => 100]]])->assertSessionHasErrors('lines.0.quantity');
+
+        // modification : 1 robe seulement -> 15 000, stock restauré
+        $this->actingAs($admin)->put("/credits/{$credit->id}", ['date' => now()->toDateString(), 'client_name' => 'Fatou',
+            'lines' => [['product_id' => $robe->id, 'quantity' => 1, 'unit_price' => 15000]]])->assertRedirect();
+        $this->assertEquals(15000, $credit->fresh()->amount);
+        $this->assertSame(4, $robe->fresh()->quantity);
+        $this->assertSame(3, $sac->fresh()->quantity);
+
+        // remboursement de 10 000 puis tentative de baisser le crédit à 5 000 -> refusé
+        $this->actingAs($admin)->post("/credits/{$credit->id}/paiements", ['date' => now()->toDateString(), 'amount' => 10000, 'payment_method' => 'especes']);
+        $this->actingAs($admin)->put("/credits/{$credit->id}", ['date' => now()->toDateString(), 'client_name' => 'Fatou',
+            'lines' => [['product_id' => '', 'label' => 'Divers', 'quantity' => 1, 'unit_price' => 5000]]])->assertSessionHasErrors('lines');
+        $this->assertEquals(15000, $credit->fresh()->amount);
+
+        // suppression -> stock restauré
+        $this->actingAs($admin)->delete("/credits/{$credit->id}")->assertRedirect();
+        $this->assertSame(5, $robe->fresh()->quantity);
+        $this->assertSame(0, Purchase::count());
+    }
+
+    public function test_cash_box_and_savings(): void
+    {
+        $admin = $this->user('admin');
+        Purchase::create(['date' => now(), 'label' => 'A', 'quantity' => 1, 'unit_price' => 50000, 'total' => 50000, 'payment_mode' => 'especes']);
+        Purchase::create(['date' => now(), 'label' => 'B', 'quantity' => 1, 'unit_price' => 30000, 'total' => 30000, 'payment_mode' => 'mobile_money']);
+        Expense::create(['date' => now(), 'label' => 'Transport', 'amount' => 5000]);
+        // fixe : 10 000 / mois depuis 2 mois avant -> 3 mois = 30 000
+        FixedExpense::create(['label' => 'Loyer', 'amount' => 10000, 'start_date' => now()->subMonths(2)->startOfMonth()]);
+
+        $this->actingAs($admin)->get('/epargne')->assertOk();
+        $this->actingAs($admin)->get('/epargne/create')->assertOk();
+        $this->actingAs($admin)->post('/epargne', ['date' => now()->toDateString(), 'type' => 'depot', 'amount' => 20000])->assertRedirect();
+        $this->actingAs($admin)->post('/epargne', ['date' => now()->toDateString(), 'type' => 'retrait', 'amount' => 5000])->assertRedirect();
+        $this->actingAs($admin)->post('/epargne', ['date' => now()->toDateString(), 'type' => 'retrait', 'amount' => 99999])->assertSessionHasErrors('amount');
+
+        $box = app(\App\Services\FinanceService::class)->cashBox();
+        $this->assertEquals(50000, $box['especes']);
+        $this->assertEquals(30000, $box['mobile']);
+        $this->assertEquals(30000, $box['fixed']);
+        $this->assertEquals(15000, $box['savings']);
+        $this->assertEquals(80000 - 5000 - 30000 - 15000, $box['balance']);
+
+        $this->actingAs($admin)->get('/')->assertOk()->assertSee('Caisse actuelle')->assertSee('30 000 FCFA');
+        $this->actingAs($this->user('viewer'))->post('/epargne', ['date' => now()->toDateString(), 'type' => 'depot', 'amount' => 1])->assertForbidden();
+    }
+
+    public function test_activity_log_records_admin_actions(): void
+    {
+        $super = $this->user('super_admin');
+        $admin = User::factory()->create(['name' => 'Aïcha Admin', 'role' => 'admin']);
+
+        $this->actingAs($admin)->post('/categories', ['name' => 'Pagnes']);
+        $cat = \App\Models\Category::where('name', 'Pagnes')->first();
+        $this->actingAs($admin)->put("/categories/{$cat->id}", ['name' => 'Pagnes wax']);
+        $this->actingAs($admin)->delete("/categories/{$cat->id}");
+
+        $logs = \App\Models\ActivityLog::orderBy('id')->get();
+        $this->assertSame(['created', 'updated', 'deleted'], $logs->pluck('action')->all());
+        $this->assertSame('Aïcha Admin', $logs[0]->user_name);
+        $this->assertSame(['old' => 'Pagnes', 'new' => 'Pagnes wax'], $logs[1]->changes['name']);
+
+        $this->actingAs($super)->get('/journal')->assertOk()->assertSee('Aïcha Admin')->assertSee('Pagnes wax');
+        $this->actingAs($super)->get('/journal?jour='.now()->toDateString().'&action=deleted')->assertOk()->assertSee('Suppression');
+        $this->actingAs($super)->get('/')->assertOk()->assertSee('Activité récente');
+        $this->actingAs($admin)->get('/journal')->assertForbidden();
+        $this->actingAs($admin)->get('/')->assertDontSee('Activité récente');
+
+        // un changement de mot de passe n'apparaît jamais en clair
+        $this->actingAs($super)->put("/utilisateurs/{$admin->id}", ['name' => $admin->name, 'email' => $admin->email, 'role' => 'admin', 'is_active' => 1, 'password' => 'NouveauPass1', 'password_confirmation' => 'NouveauPass1']);
+        $this->assertStringNotContainsString('NouveauPass1', \App\Models\ActivityLog::latest('id')->first()->toJson());
+    }
+
+    public function test_fixed_expense_period(): void
+    {
+        FixedExpense::create(['label' => 'Ancien loyer', 'amount' => 100, 'start_date' => '2026-01-01', 'end_date' => '2026-03-31']);
+        $this->assertSame(1, FixedExpense::forMonth(\Carbon\Carbon::create(2026, 3, 1))->count());
+        $this->assertSame(0, FixedExpense::forMonth(\Carbon\Carbon::create(2026, 4, 1))->count());
+    }
+}
