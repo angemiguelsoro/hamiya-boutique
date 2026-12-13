@@ -1,0 +1,18 @@
+# Hébergement Apache (Hostinger) quand le projet entier est dans public_html :
+# seul le dossier public/ est servi ; .env, vendor, storage… restent inaccessibles.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Fichiers et dossiers cachés (.env, .git…) : interdits
+    RewriteRule (^|/)\.(?!well-known/) - [F,L]
+
+    # Tout le reste est servi depuis public/
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+Options -Indexes

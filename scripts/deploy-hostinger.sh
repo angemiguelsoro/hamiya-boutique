@@ -29,8 +29,9 @@ fi
 [ -f .env ] || { echo "Créez d'abord le fichier .env : cp .env.hostinger.example .env && nano .env"; exit 1; }
 grep -q "change_me" .env && { echo "Le fichier .env contient encore des valeurs change_me : remplacez-les."; exit 1; }
 
-if [ "${1:-}" != "--premiere" ]; then
-    git pull --ff-only
+# Avec le déploiement Git automatique de Hostinger, le code est déjà à jour
+if [ "${1:-}" != "--premiere" ] && [ -d .git ] && git remote get-url origin >/dev/null 2>&1; then
+    git pull --ff-only || echo "(git pull ignoré : code déjà mis à jour par Hostinger)"
 fi
 
 "$PHP" "$COMPOSER" install --no-dev --optimize-autoloader --no-interaction
@@ -44,7 +45,8 @@ if [ "${1:-}" = "--premiere" ]; then
 else
     "$PHP" artisan migrate --force
 fi
-"$PHP" artisan optimize
+"$PHP" artisan optimize:clear
+"$PHP" artisan config:cache   # pas de cache des routes : compatible avec le déploiement automatique
 
 echo
 echo "Terminé : $(grep ^APP_URL .env | cut -d= -f2)"

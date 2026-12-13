@@ -8,6 +8,34 @@ Dans ce guide, remplacez `gestion.votre-domaine.com` par votre vrai sous-domaine
 
 ---
 
+## Méthode recommandée : déploiement Git intégré à Hostinger
+
+Si hPanel vous propose **« Connectez-vous avec GitHub »** pour votre site :
+
+1. Cliquez sur **Connectez-vous avec GitHub**, autorisez Hostinger, choisissez le dépôt
+   **hamiya-boutique** et la branche **main**. Hostinger copie le projet dans `public_html`.
+   Le fichier `.htaccess` du projet fait automatiquement servir le dossier `public/`
+   (le `.env`, `vendor`, `storage`… restent inaccessibles depuis Internet).
+2. Faites ensuite les étapes **2 (PHP 8.4)**, **3 (base de données)** et **4 (SSH)** ci-dessous.
+3. En SSH, allez dans le dossier du site puis lancez l'installation :
+
+   ```bash
+   cd ~/domains/VOTRE-SITE/public_html     # ex. keen-coral-cheetah-75.hostingersite.com
+   cp .env.hostinger.example .env
+   nano .env                               # voir le tableau de l'étape 6 (APP_URL = adresse du site)
+   bash scripts/deploy-hostinger.sh --premiere
+   ```
+
+4. Ouvrez l'adresse du site et connectez-vous. Les étapes 5, 7 et 8 ci-dessous ne sont **pas** nécessaires.
+
+**Déploiement automatique à chaque push** : vous pouvez l'activer. Après un push qui ajoute
+des tables (migrations) ou des dépendances, relancez simplement en SSH :
+`cd ~/domains/VOTRE-SITE/public_html && bash scripts/deploy-hostinger.sh`
+
+---
+
+## Méthode manuelle (SSH uniquement)
+
 ## 1. Créer le sous-domaine
 
 hPanel → **Sites web** → votre domaine → **Domaines** → **Sous-domaines** →
