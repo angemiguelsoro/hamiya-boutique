@@ -29,6 +29,10 @@ Thumbs.db
 # Secrets et fichiers locaux
 .env.*
 !.env.example
+!.env.production.example
+
+# Sauvegardes de la base
+/backups
 /.claude/settings.local.json
 docker-compose.override.yml
 /storage/app/public/*

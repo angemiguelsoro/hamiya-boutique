@@ -2,6 +2,8 @@
 
 Application Laravel 13 + Blade, entièrement sous Docker (PHP 8.4-FPM, Nginx, MySQL 8.4, phpMyAdmin).
 
+> 🌐 Mise en ligne gratuite sur Oracle Cloud : voir **[DEPLOIEMENT.md](DEPLOIEMENT.md)**.
+
 ## Démarrer
 
 Copiez le fichier d'exemple puis remplacez les valeurs `change_me` (mots de passe MySQL et Super Admin) :

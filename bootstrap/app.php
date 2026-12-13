@@ -14,6 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias(['active' => \App\Http\Middleware\EnsureUserIsActive::class]);
         $middleware->redirectUsersTo('/');
+        $middleware->trustProxies(at: '*'); // derrière Caddy (HTTPS) en production
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
