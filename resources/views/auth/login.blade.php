@@ -32,5 +32,6 @@
         <button class="btn btn-dark mt-3" style="width:100%;justify-content:center;padding:12px">Se connecter</button>
     </form>
 </div>
+<script src="{{ asset('js/password-toggle.js') }}?v={{ filemtime(public_path('js/password-toggle.js')) }}"></script>
 </body>
 </html>

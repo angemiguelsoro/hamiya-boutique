@@ -24,7 +24,7 @@ class BoutiqueTest extends TestCase
     public function test_guest_is_redirected_to_login(): void
     {
         $this->get('/')->assertRedirect('/login');
-        $this->get('/login')->assertOk()->assertSee('Connexion');
+        $this->get('/login')->assertOk()->assertSee('Connexion')->assertSee('js/password-toggle.js', false);
     }
 
     public function test_login_and_inactive_user_refused(): void

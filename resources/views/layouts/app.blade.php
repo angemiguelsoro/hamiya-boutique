@@ -99,6 +99,7 @@
         }
     });
 </script>
+<script src="{{ asset('js/password-toggle.js') }}?v={{ filemtime(public_path('js/password-toggle.js')) }}"></script>
 @stack('scripts')
 </body>
 </html>

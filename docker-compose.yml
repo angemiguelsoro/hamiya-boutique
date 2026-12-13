@@ -5,6 +5,8 @@ services:
       dockerfile: docker/php/Dockerfile
     container_name: hamiya_app
     restart: unless-stopped
+    # droits d'écriture de PHP-FPM (www-data) sur storage à chaque démarrage
+    command: sh -c "chown -R www-data:www-data storage bootstrap/cache && exec php-fpm"
     volumes:
       - ./:/var/www/html
     depends_on:
