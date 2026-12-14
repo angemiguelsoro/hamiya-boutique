@@ -49,7 +49,7 @@ class ProductController extends Controller
     public function create(Request $request)
     {
         return view('products.form', [
-            'product' => new Product(['category_id' => $request->query('categorie'), 'alert_quantity' => 3]),
+            'product' => new Product(['category_id' => $request->query('categorie'), 'alert_quantity' => 2]),
             'categories' => Category::orderBy('name')->get(),
         ]);
     }
