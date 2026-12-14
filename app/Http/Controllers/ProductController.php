@@ -102,7 +102,7 @@ class ProductController extends Controller
 
     private function validated(Request $request, ?Product $product = null): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'reference' => ['nullable', 'string', 'max:100', Rule::unique('products')->ignore($product?->id)],
             'category_id' => ['nullable', 'exists:categories,id'],
@@ -112,6 +112,9 @@ class ProductController extends Controller
             'quantity' => ['required', 'integer', 'min:0'],
             'alert_quantity' => ['required', 'integer', 'min:0'],
             'image' => ['nullable', 'image', 'max:4096'],
-        ]) + ['purchase_price' => 0];
+        ]);
+        $data['purchase_price'] ??= 0; // champ facultatif : vide = 0
+
+        return $data;
     }
 }

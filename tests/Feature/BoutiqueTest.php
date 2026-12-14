@@ -219,6 +219,27 @@ class BoutiqueTest extends TestCase
         $this->assertStringNotContainsString('NouveauPass1', \App\Models\ActivityLog::latest('id')->first()->toJson());
     }
 
+    public function test_admin_creates_product_with_and_without_photo(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $admin = $this->user('admin');
+        $cat = \App\Models\Category::create(['name' => 'Robes']);
+
+        $this->actingAs($admin)->post('/produits', [
+            'name' => 'Robe simple', 'category_id' => $cat->id, 'purchase_price' => '', 'price' => 15000, 'quantity' => 4, 'alert_quantity' => 2,
+        ])->assertRedirect(route('products.index'))->assertSessionHasNoErrors();
+
+        $this->actingAs($admin)->post('/produits', [
+            'name' => 'Robe photo', 'reference' => 'ROB-1', 'purchase_price' => 9000, 'price' => 20000, 'quantity' => 3, 'alert_quantity' => 1,
+            'image' => \Illuminate\Http\UploadedFile::fake()->image('robe.jpg', 600, 600),
+        ])->assertRedirect(route('products.index'))->assertSessionHasNoErrors();
+
+        $p = Product::where('name', 'Robe photo')->firstOrFail();
+        \Illuminate\Support\Facades\Storage::disk('public')->assertExists($p->image);
+        $this->assertSame(2, Product::count());
+        $this->assertSame(2, \App\Models\ActivityLog::where('subject_type', 'Product')->count());
+    }
+
     public function test_fixed_expense_period(): void
     {
         FixedExpense::create(['label' => 'Ancien loyer', 'amount' => 100, 'start_date' => '2026-01-01', 'end_date' => '2026-03-31']);
