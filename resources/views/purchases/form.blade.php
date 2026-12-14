@@ -14,7 +14,7 @@
             <select class="input" name="product_id" id="product">
                 <option value="">— Article hors catalogue —</option>
                 @foreach ($products as $p)
-                    <option value="{{ $p->id }}" data-price="{{ (float) $p->price }}" data-stock="{{ $p->quantity + ($purchase->product_id == $p->id ? $purchase->quantity : 0) }}" @selected(old('product_id', $purchase->product_id) == $p->id)>{{ $p->name }} ({{ $p->quantity }} en stock)</option>
+                    <option value="{{ $p->id }}" data-price="{{ (float) $p->price }}" data-stock="{{ $p->is_service ? '' : $p->quantity + ($purchase->product_id == $p->id ? $purchase->quantity : 0) }}" @selected(old('product_id', $purchase->product_id) == $p->id)>{{ $p->name }} ({{ $p->is_service ? 'service' : $p->quantity.' en stock' }})</option>
                 @endforeach
             </select>
             <span class="hint" id="stock-hint"></span>@include('partials.field-error', ['name' => 'product_id'])
@@ -45,8 +45,9 @@
     const refresh = () => {
         total.textContent = fmt((+qty.value || 0) * (+price.value || 0));
         const opt = product.selectedOptions[0];
-        hint.textContent = opt && opt.value ? 'Disponible : ' + opt.dataset.stock : '';
-        hint.className = 'hint' + (opt && opt.value && +qty.value > +opt.dataset.stock ? ' error' : '');
+        const tracked = opt && opt.value && opt.dataset.stock !== '';
+        hint.textContent = !opt || !opt.value ? '' : (tracked ? 'Disponible : ' + opt.dataset.stock : 'Service : pas de stock');
+        hint.className = 'hint' + (tracked && +qty.value > +opt.dataset.stock ? ' error' : '');
     };
     product.addEventListener('change', () => {
         const opt = product.selectedOptions[0];

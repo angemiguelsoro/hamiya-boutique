@@ -99,7 +99,7 @@ class PurchaseController extends Controller
         DB::transaction(function () use ($data, $purchase, $request) {
             // 1. Annuler l'effet sur le stock de l'ancien achat
             if ($purchase->product_id) {
-                Product::whereKey($purchase->product_id)->increment('quantity', $purchase->quantity);
+                Product::restoreStock($purchase->product_id, $purchase->quantity);
             }
 
             $oldCredit = $purchase->credit_id ? Credit::find($purchase->credit_id) : null;
@@ -135,7 +135,7 @@ class PurchaseController extends Controller
     {
         DB::transaction(function () use ($purchase) {
             if ($purchase->product_id) {
-                Product::whereKey($purchase->product_id)->increment('quantity', $purchase->quantity);
+                Product::restoreStock($purchase->product_id, $purchase->quantity);
             }
             $credit = $purchase->credit;
             $purchase->delete();

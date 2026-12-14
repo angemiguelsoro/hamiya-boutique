@@ -15,7 +15,7 @@ class Product extends Model
 
     protected $fillable = [
         'category_id', 'name', 'reference', 'description',
-        'purchase_price', 'price', 'quantity', 'alert_quantity', 'image',
+        'purchase_price', 'price', 'quantity', 'alert_quantity', 'is_service', 'image',
     ];
 
     protected function casts(): array
@@ -25,6 +25,7 @@ class Product extends Model
             'price' => 'decimal:2',
             'quantity' => 'integer',
             'alert_quantity' => 'integer',
+            'is_service' => 'boolean',
         ];
     }
 
@@ -40,12 +41,12 @@ class Product extends Model
 
     public function scopeLowStock(Builder $query): Builder
     {
-        return $query->whereColumn('quantity', '<=', 'alert_quantity');
+        return $query->where('is_service', false)->whereColumn('quantity', '<=', 'alert_quantity');
     }
 
     public function isLowStock(): bool
     {
-        return $this->quantity <= $this->alert_quantity;
+        return ! $this->is_service && $this->quantity <= $this->alert_quantity;
     }
 
     public function stockValue(): float
@@ -57,12 +58,21 @@ class Product extends Model
     public static function takeStock(int $productId, int $qty, string $field = 'quantity'): void
     {
         $product = static::lockForUpdate()->findOrFail($productId);
+        if ($product->is_service) {
+            return; // un service n'a pas de stock
+        }
         if ($product->quantity < $qty) {
             throw \Illuminate\Validation\ValidationException::withMessages([
                 $field => "Stock insuffisant pour « {$product->name} » : {$product->quantity} disponible(s).",
             ]);
         }
         static::whereKey($productId)->decrement('quantity', $qty); // requête directe : la vente est déjà au journal
+    }
+
+    /** Remet en stock (annulation d'une vente) ; sans effet pour un service. */
+    public static function restoreStock(int $productId, int $qty): void
+    {
+        static::whereKey($productId)->where('is_service', false)->increment('quantity', $qty);
     }
 
     public function imageUrl(): ?string

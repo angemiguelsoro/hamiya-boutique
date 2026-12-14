@@ -287,4 +287,45 @@ class BoutiqueTest extends TestCase
         $this->assertSame(7000.0, (float) $credit->fresh()->amount);
         $this->assertSame(2, Purchase::where('payment_mode', '!=', 'credit')->count());
     }
+
+    public function test_services_have_no_stock(): void
+    {
+        $this->seed(\Database\Seeders\ServicesSeeder::class);
+        $this->seed(\Database\Seeders\ServicesSeeder::class); // relancé : pas de doublon
+        $this->assertSame(11, Product::where('is_service', true)->count());
+        $this->assertSame(0, Product::lowStock()->count(), 'un service ne déclenche pas d\'alerte');
+
+        $copie = Product::where('name', 'Photocopie noir & blanc')->first();
+        $this->assertSame(25.0, (float) $copie->price);
+        $admin = $this->user('admin');
+        $today = now()->toDateString();
+
+        // Vente de 40 photocopies alors que le "stock" est à 0, prix modifié au passage
+        $this->actingAs($admin)->post('/achats', ['date' => $today, 'product_id' => $copie->id, 'quantity' => 40,
+            'unit_price' => 25, 'payment_mode' => 'especes'])->assertSessionHasNoErrors();
+        $this->assertSame(1000.0, (float) Purchase::latest('id')->first()->total);
+        $this->assertSame(0, $copie->fresh()->quantity);
+
+        // Crédit avec un service, puis suppression : le stock du service reste à 0
+        $this->post('/credits', ['date' => $today, 'client_name' => 'Ali', 'lines' => [
+            ['product_id' => $copie->id, 'quantity' => 10, 'unit_price' => 25],
+        ]])->assertSessionHasNoErrors();
+        $this->delete('/credits/'.Credit::latest('id')->first()->id)->assertSessionHasNoErrors();
+        $this->assertSame(0, $copie->fresh()->quantity);
+
+        // Modifier le prix d'un service
+        $this->put("/produits/{$copie->id}", ['name' => $copie->name, 'price' => 30, 'is_service' => '1'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(30.0, (float) $copie->fresh()->price);
+        $this->assertTrue($copie->fresh()->is_service);
+
+        // Un article classique reste soumis au stock
+        $sac = Product::create(['name' => 'Sac', 'price' => 8000, 'quantity' => 1, 'alert_quantity' => 0]);
+        $this->post('/achats', ['date' => $today, 'product_id' => $sac->id, 'quantity' => 2, 'unit_price' => 8000,
+            'payment_mode' => 'especes'])->assertSessionHasErrors('quantity');
+
+        $this->get('/produits?stock=services')->assertOk()->assertSee('Photocopie couleur')->assertDontSee('Sac');
+        $this->get("/produits/{$copie->id}")->assertOk()->assertSee('Service (pas de stock)');
+        $this->get('/achats/create')->assertOk()->assertSee('Reliure (service)');
+    }
 }

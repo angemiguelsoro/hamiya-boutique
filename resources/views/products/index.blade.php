@@ -23,6 +23,8 @@
         <select class="input" name="stock" onchange="this.form.submit()">
             <option value="">Tout le stock</option>
             <option value="faible" @selected(request('stock') === 'faible')>Stock faible</option>
+            <option value="articles" @selected(request('stock') === 'articles')>Articles en stock</option>
+            <option value="services" @selected(request('stock') === 'services')>Services</option>
         </select>
         <button class="btn"><x-icon name="search"/> Filtrer</button>
         @if (request()->hasAny(['q', 'categorie', 'stock']))<a href="{{ route('products.index') }}" class="btn">Réinitialiser</a>@endif
@@ -44,11 +46,12 @@
                     <td class="num muted">{{ money($p->purchase_price) }}</td>
                     <td class="num"><b>{{ money($p->price) }}</b></td>
                     <td class="num">
-                        @if ($p->quantity <= 0)<span class="chip chip-red">Rupture</span>
+                        @if ($p->is_service)<span class="chip chip-blue">Service</span>
+                        @elseif ($p->quantity <= 0)<span class="chip chip-red">Rupture</span>
                         @elseif ($p->isLowStock())<span class="chip chip-orange">{{ $p->quantity }}</span>
                         @else<span class="chip chip-green">{{ $p->quantity }}</span>@endif
                     </td>
-                    <td class="num">{{ money($p->stockValue()) }}</td>
+                    <td class="num">{{ $p->is_service ? '—' : money($p->stockValue()) }}</td>
                     <td>
                         <div class="actions">
                             <a href="{{ route('products.show', $p) }}" class="btn btn-sm btn-icon" title="Voir"><x-icon name="eye"/></a>

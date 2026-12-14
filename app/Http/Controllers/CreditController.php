@@ -89,7 +89,7 @@ class CreditController extends Controller
             // On remet le stock des anciens articles puis on enregistre les nouveaux
             foreach ($credit->purchases as $old) {
                 if ($old->product_id) {
-                    Product::whereKey($old->product_id)->increment('quantity', $old->quantity);
+                    Product::restoreStock($old->product_id, $old->quantity);
                 }
                 $old->delete();
             }
@@ -106,7 +106,7 @@ class CreditController extends Controller
         DB::transaction(function () use ($credit) {
             foreach ($credit->purchases as $p) {
                 if ($p->product_id) {
-                    Product::whereKey($p->product_id)->increment('quantity', $p->quantity);
+                    Product::restoreStock($p->product_id, $p->quantity);
                 }
                 $p->delete();
             }

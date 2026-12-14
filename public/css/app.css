@@ -192,3 +192,5 @@ textarea.input{min-height:90px;resize:vertical}
 .pw-toggle{position:absolute;top:50%;right:6px;transform:translateY(-50%);width:34px;height:34px;border:0;border-radius:10px;background:transparent;color:var(--muted);display:grid;place-items:center;cursor:pointer}
 .pw-toggle:hover{background:#f3f0ea;color:var(--ink)}
 .pw-toggle:focus-visible{outline:2px solid var(--gold-2)}
+
+[hidden]{display:none!important}

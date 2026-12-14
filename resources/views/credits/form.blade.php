@@ -40,7 +40,7 @@
                             <select class="input l-product" name="lines[{{ $i }}][product_id]">
                                 <option value="">— Hors catalogue —</option>
                                 @foreach ($products as $p)
-                                    <option value="{{ $p->id }}" data-price="{{ (float) $p->price }}" data-stock="{{ $p->quantity }}" @selected(($row['product_id'] ?? '') == $p->id)>{{ $p->name }} ({{ $p->quantity }} en stock)</option>
+                                    <option value="{{ $p->id }}" data-price="{{ (float) $p->price }}" data-stock="{{ $p->is_service ? '' : $p->quantity }}" @selected(($row['product_id'] ?? '') == $p->id)>{{ $p->name }} ({{ $p->is_service ? 'service' : $p->quantity.' en stock' }})</option>
                                 @endforeach
                             </select>
                         </td>
@@ -88,7 +88,7 @@
             tr.querySelector('.l-total').textContent = fmt(q * p);
             sum += q * p; n += q;
             const opt = tr.querySelector('.l-product').selectedOptions[0];
-            tr.querySelector('.l-qty').classList.toggle('is-invalid', !!(opt && opt.value && q > +opt.dataset.stock));
+            tr.querySelector('.l-qty').classList.toggle('is-invalid', !!(opt && opt.value && opt.dataset.stock !== '' && q > +opt.dataset.stock));
             tr.querySelector('.l-label').placeholder = opt && opt.value ? opt.textContent.replace(/\s\(.*\)$/, '') : 'Nom du produit';
         });
         document.getElementById('grand-total').textContent = fmt(sum);

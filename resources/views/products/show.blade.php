@@ -18,9 +18,13 @@
             <dt>Prix de vente</dt><dd>{{ money($product->price) }}</dd>
             <dt>Prix d'achat</dt><dd>{{ money($product->purchase_price) }}</dd>
             <dt>Marge unitaire</dt><dd class="text-green">{{ money($product->price - $product->purchase_price) }}</dd>
+            @if ($product->is_service)
+            <dt>Type</dt><dd><span class="chip chip-blue">Service (pas de stock)</span></dd>
+            @else
             <dt>En stock</dt><dd>@if ($product->isLowStock())<span class="chip chip-orange">{{ $product->quantity }}</span>@else{{ $product->quantity }}@endif</dd>
             <dt>Seuil d'alerte</dt><dd>{{ $product->alert_quantity }}</dd>
             <dt>Valeur du stock</dt><dd>{{ money($product->stockValue()) }}</dd>
+            @endif
         </dl>
         @if ($product->description)<p class="muted mt-2">{{ $product->description }}</p>@endif
     </div>

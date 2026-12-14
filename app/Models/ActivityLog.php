@@ -24,7 +24,7 @@ class ActivityLog extends Model
     public const FIELDS = [
         'name' => 'Nom', 'label' => 'Libellé', 'reference' => 'Référence', 'description' => 'Description',
         'category_id' => 'Catégorie', 'product_id' => 'Produit', 'purchase_price' => 'Prix d\'achat', 'price' => 'Prix de vente',
-        'quantity' => 'Quantité', 'alert_quantity' => 'Seuil d\'alerte', 'image' => 'Photo',
+        'quantity' => 'Quantité', 'alert_quantity' => 'Seuil d\'alerte', 'is_service' => 'Service', 'image' => 'Photo',
         'date' => 'Date', 'client_name' => 'Client', 'client_phone' => 'Téléphone', 'unit_price' => 'Prix unitaire',
         'total' => 'Total', 'payment_mode' => 'Paiement', 'payment_method' => 'Paiement', 'note' => 'Note',
         'category' => 'Catégorie', 'amount' => 'Montant', 'amount_paid' => 'Déjà payé', 'due_date' => 'Échéance',
@@ -116,7 +116,7 @@ class ActivityLog extends Model
         if (in_array($key, self::MONEY, true)) {
             return money($value);
         }
-        if ($key === 'is_active') {
+        if (in_array($key, ['is_active', 'is_service'], true)) {
             return $value ? 'Oui' : 'Non';
         }
         if (in_array($key, ['payment_mode', 'payment_method'], true)) {

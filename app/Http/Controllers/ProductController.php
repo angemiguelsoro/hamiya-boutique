@@ -18,6 +18,8 @@ class ProductController extends Controller
                 ->orWhere('reference', 'like', '%'.$request->q.'%')))
             ->when($request->filled('categorie'), fn ($q) => $q->where('category_id', $request->categorie))
             ->when($request->stock === 'faible', fn ($q) => $q->lowStock())
+            ->when($request->stock === 'services', fn ($q) => $q->where('is_service', true))
+            ->when($request->stock === 'articles', fn ($q) => $q->where('is_service', false))
             ->orderBy('name')
             ->paginate(15)
             ->withQueryString();
@@ -109,11 +111,17 @@ class ProductController extends Controller
             'description' => ['nullable', 'string', 'max:2000'],
             'purchase_price' => ['nullable', 'numeric', 'min:0'],
             'price' => ['required', 'numeric', 'min:0'],
-            'quantity' => ['required', 'integer', 'min:0'],
-            'alert_quantity' => ['required', 'integer', 'min:0'],
+            'is_service' => ['boolean'],
+            'quantity' => ['exclude_if:is_service,1', 'required', 'integer', 'min:0'],
+            'alert_quantity' => ['exclude_if:is_service,1', 'required', 'integer', 'min:0'],
             'image' => ['nullable', 'image', 'max:4096'],
         ]);
         $data['purchase_price'] ??= 0; // champ facultatif : vide = 0
+        $data['is_service'] = $request->boolean('is_service');
+        if ($data['is_service']) {
+            $data['quantity'] = 0; // un service n'a pas de stock
+            $data['alert_quantity'] = 0;
+        }
 
         return $data;
     }
