@@ -246,4 +246,45 @@ class BoutiqueTest extends TestCase
         $this->assertSame(1, FixedExpense::forMonth(\Carbon\Carbon::create(2026, 3, 1))->count());
         $this->assertSame(0, FixedExpense::forMonth(\Carbon\Carbon::create(2026, 4, 1))->count());
     }
+
+    /** Chaque formulaire, champs facultatifs laissés vides (le navigateur envoie ""). */
+    public function test_forms_accept_empty_optional_fields(): void
+    {
+        $super = $this->user('super_admin');
+        $p = Product::create(['name' => 'Pagne', 'price' => 5000, 'quantity' => 10, 'alert_quantity' => 1]);
+        $today = now()->toDateString();
+        $ok = fn ($r) => $r->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->actingAs($super);
+        $ok($this->post('/categories', ['name' => 'Divers', 'description' => '']));
+        $ok($this->post('/produits', ['name' => 'Ceinture', 'reference' => '', 'category_id' => '', 'description' => '',
+            'purchase_price' => '', 'price' => 2000, 'quantity' => 1, 'alert_quantity' => 0]));
+        $ok($this->post('/achats', ['date' => $today, 'product_id' => $p->id, 'label' => '', 'client_name' => '',
+            'client_phone' => '', 'quantity' => 1, 'unit_price' => 5000, 'payment_mode' => 'especes', 'due_date' => '', 'note' => '']));
+        $ok($this->post('/achats', ['date' => $today, 'product_id' => '', 'label' => 'Retouche', 'client_name' => '',
+            'client_phone' => '', 'quantity' => 1, 'unit_price' => 1000, 'payment_mode' => 'mobile_money', 'due_date' => '', 'note' => '']));
+        $ok($this->post('/depenses', ['date' => $today, 'label' => 'Transport', 'category' => '', 'amount' => 500, 'note' => '']));
+        $ok($this->post('/depenses-fixes', ['label' => 'Loyer', 'category' => '', 'amount' => 50000, 'due_day' => '',
+            'start_date' => now()->format('Y-m'), 'end_date' => '', 'note' => '']));
+        $ok($this->post('/epargne', ['date' => $today, 'type' => 'depot', 'amount' => 1000, 'note' => '']));
+        $ok($this->post('/credits', ['date' => $today, 'client_name' => 'Awa', 'client_phone' => '', 'due_date' => '', 'lines' => [
+            ['product_id' => $p->id, 'label' => '', 'quantity' => 1, 'unit_price' => 5000],
+            ['product_id' => '', 'label' => 'Foulard', 'quantity' => 2, 'unit_price' => 1000],
+        ]]));
+        $credit = Credit::latest('id')->first();
+        $ok($this->post("/credits/{$credit->id}/paiements", ['date' => $today, 'amount' => 1000, 'payment_method' => 'especes', 'note' => '']));
+
+        $ok($this->post('/utilisateurs', ['name' => 'Kadi', 'email' => 'kadi@example.com', 'role' => 'viewer',
+            'password' => 'secret1234', 'password_confirmation' => 'secret1234']));
+        $kadi = User::where('email', 'kadi@example.com')->first();
+        $hash = $kadi->password;
+        $ok($this->put("/utilisateurs/{$kadi->id}", ['name' => 'Kadi B', 'email' => 'kadi@example.com', 'role' => 'admin',
+            'password' => '', 'password_confirmation' => '']));
+        $this->assertSame($hash, $kadi->fresh()->password, 'mot de passe vide = inchangé');
+        $ok($this->put('/profil', ['name' => 'Patronne', 'email' => $super->email,
+            'current_password' => '', 'password' => '', 'password_confirmation' => '']));
+
+        $this->assertSame(7000.0, (float) $credit->fresh()->amount);
+        $this->assertSame(2, Purchase::where('payment_mode', '!=', 'credit')->count());
+    }
 }
