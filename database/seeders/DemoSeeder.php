@@ -29,7 +29,7 @@ class DemoSeeder extends Seeder
             foreach ($items as [$name, $cost, $price, $qty]) {
                 $products->push(Product::create([
                     'category_id' => $category->id, 'name' => $name, 'purchase_price' => $cost,
-                    'price' => $price, 'quantity' => $qty + 10, 'alert_quantity' => 3,
+                    'price' => $price, 'quantity' => $qty + 10, 'alert_quantity' => 2,
                 ]));
             }
         }
